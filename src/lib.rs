@@ -30,6 +30,10 @@ extern "C" {
     fn munmap(addr: *mut c_void, length: usize) -> i32;
 }
 
+/// Failure to reserve a block from the fixed bump region.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AllocError;
+
 /// Atomic bump cursor over a fixed region.
 pub struct BumpAllocator {
     offset: AtomicUsize,
@@ -119,7 +123,7 @@ impl BumpAllocator {
     ///
     /// Returns `Err(())` when the region is exhausted. Does not fall back to
     /// the system allocator and does not rewind on failure.
-    pub fn try_alloc(&self, layout: Layout) -> Result<*mut u8, ()> {
+    pub fn try_alloc(&self, layout: Layout) -> Result<*mut u8, AllocError> {
         if self.start.load(Ordering::Acquire) == 0 {
             self.init_mmap();
         }
@@ -128,9 +132,9 @@ impl BumpAllocator {
         let mut current = self.offset.load(Ordering::Relaxed);
         loop {
             let aligned = (current + align - 1) & !(align - 1);
-            let new_offset = aligned.checked_add(size).ok_or(())?;
+            let new_offset = aligned.checked_add(size).ok_or(AllocError)?;
             if new_offset > self.capacity {
-                return Err(());
+                return Err(AllocError);
             }
             match self.offset.compare_exchange_weak(
                 current,
@@ -153,7 +157,10 @@ impl BumpAllocator {
     /// Pointers inside the bump region are ignored: the cursor is not rewound.
     /// Pointers outside the region (system-allocator fallback) are passed to
     /// the system allocator.
-    pub fn deallocate(&self, ptr: *mut u8, layout: Layout) {
+    /// # Safety
+    /// `ptr` and `layout` must be the exact pair returned by this allocator
+    /// or its GlobalAlloc fallback path, and must not be deallocated twice.
+    pub unsafe fn deallocate(&self, ptr: *mut u8, layout: Layout) {
         if ptr.is_null() {
             return;
         }
@@ -175,7 +182,7 @@ unsafe impl GlobalAlloc for BumpAllocator {
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        self.deallocate(ptr, layout);
+        unsafe { self.deallocate(ptr, layout) };
     }
 }
 
@@ -242,7 +249,7 @@ mod tests {
         let arena = region.arena();
         let layout = Layout::from_size_align(80, 8).unwrap();
         assert!(arena.try_alloc(layout).is_ok());
-        assert_eq!(arena.try_alloc(layout), Err(()));
+        assert_eq!(arena.try_alloc(layout), Err(AllocError));
         assert!(arena.cursor() <= arena.capacity());
     }
 
@@ -254,7 +261,7 @@ mod tests {
         let first = arena.try_alloc(layout).unwrap();
         let cursor = arena.cursor();
         assert!(cursor > 0);
-        arena.deallocate(first, layout);
+        unsafe { arena.deallocate(first, layout) };
         assert_eq!(arena.cursor(), cursor, "dealloc rewound the bump cursor");
         let second = arena.try_alloc(layout).unwrap();
         assert_ne!(first, second);
