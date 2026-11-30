@@ -177,7 +177,7 @@ unsafe impl GlobalAlloc for BumpAllocator {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         match self.try_alloc(layout) {
             Ok(ptr) => ptr,
-            Err(()) => System.alloc(layout),
+            Err(_) => System.alloc(layout),
         }
     }
 
