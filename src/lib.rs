@@ -241,7 +241,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn aligns_absolute_addresses_from_unaligned_regions() {
         let region = Region::new(512, 16);
