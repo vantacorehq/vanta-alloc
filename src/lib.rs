@@ -10,6 +10,7 @@
 //! region are not reclaimed.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 #[cfg(target_os = "linux")]
 use std::os::raw::c_void;
 
