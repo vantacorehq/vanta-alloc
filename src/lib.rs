@@ -10,24 +10,68 @@
 //! region are not reclaimed.
 
 use std::alloc::{GlobalAlloc, Layout, System};
+#[cfg(target_os = "linux")]
 use std::os::raw::c_void;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
+#[cfg(target_os = "linux")]
 const PROT_READ: i32 = 1;
+#[cfg(target_os = "linux")]
 const PROT_WRITE: i32 = 2;
+#[cfg(target_os = "linux")]
 const MAP_PRIVATE: i32 = 0x02;
+#[cfg(target_os = "linux")]
 const MAP_ANONYMOUS: i32 = 0x20;
 
-extern "C" {
-    fn mmap(
-        addr: *mut c_void,
-        length: usize,
-        prot: i32,
-        flags: i32,
-        fd: i32,
-        offset: i64,
-    ) -> *mut c_void;
+#[cfg(target_os = "linux")]
+unsafe extern "C" {
+    fn mmap(addr: *mut c_void, length: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut c_void;
     fn munmap(addr: *mut c_void, length: usize) -> i32;
+}
+
+#[cfg(windows)]
+use std::ffi::c_void;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn VirtualAlloc(address: *mut c_void, size: usize, allocation_type: u32, protect: u32) -> *mut c_void;
+    fn VirtualFree(address: *mut c_void, size: usize, free_type: u32) -> i32;
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+compile_error!("vanta-alloc currently supports Linux and Windows targets");
+
+#[cfg(target_os = "linux")]
+fn map_region(size: usize) -> Option<*mut u8> {
+    let ptr = unsafe {
+        mmap(std::ptr::null_mut(), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)
+    };
+    if ptr.is_null() || ptr == usize::MAX as *mut c_void {
+        None
+    } else {
+        Some(ptr.cast())
+    }
+}
+
+#[cfg(windows)]
+fn map_region(size: usize) -> Option<*mut u8> {
+    const MEM_COMMIT_RESERVE: u32 = 0x3000;
+    const PAGE_READWRITE: u32 = 0x04;
+    let ptr = unsafe {
+        VirtualAlloc(std::ptr::null_mut(), size, MEM_COMMIT_RESERVE, PAGE_READWRITE)
+    };
+    (!ptr.is_null()).then(|| ptr.cast())
+}
+
+#[cfg(target_os = "linux")]
+unsafe fn unmap_region(ptr: *mut u8, size: usize) {
+    let _ = unsafe { munmap(ptr.cast(), size) };
+}
+
+#[cfg(windows)]
+unsafe fn unmap_region(ptr: *mut u8, _size: usize) {
+    const MEM_RELEASE: u32 = 0x8000;
+    let _ = unsafe { VirtualFree(ptr.cast(), 0, MEM_RELEASE) };
 }
 
 /// Failure to reserve a block from the fixed bump region.
@@ -101,26 +145,14 @@ impl BumpAllocator {
         if self.capacity == 0 {
             return Err(AllocError);
         }
-        let ptr = unsafe {
-            mmap(
-                std::ptr::null_mut(),
-                self.capacity,
-                PROT_READ | PROT_WRITE,
-                MAP_PRIVATE | MAP_ANONYMOUS,
-                -1,
-                0,
-            )
-        };
-        if ptr.is_null() || ptr == usize::MAX as *mut c_void {
-            return Err(AllocError);
-        }
+        let ptr = map_region(self.capacity).ok_or(AllocError)?;
         if self
             .start
             .compare_exchange(0, ptr as usize, Ordering::Release, Ordering::Acquire)
             .is_err()
         {
             unsafe {
-                munmap(ptr, self.capacity);
+                unmap_region(ptr.cast(), self.capacity);
             }
         } else {
             self.owns_region.store(true, Ordering::Release);
@@ -192,7 +224,7 @@ impl Drop for BumpAllocator {
             let start = self.start.load(Ordering::Acquire);
             if start != 0 {
                 unsafe {
-                    munmap(start as *mut c_void, self.capacity);
+                    unmap_region(start as *mut u8, self.capacity);
                 }
             }
         }
