@@ -8,9 +8,11 @@
 
 ## Overview
 
-`VANTA-ALLOC` is a global bump allocator. `BumpAllocator::new` maps one region with `mmap` on first use and serves allocations by advancing an atomic cursor. Individual `deallocate` of a pointer inside that region does not rewind the cursor. If the region cannot satisfy a layout, `try_alloc` returns `Err(())` and the `GlobalAlloc` impl falls back to the system allocator.
+`VANTA-ALLOC` is a global bump allocator. `BumpAllocator::new` reserves one region with native Linux `mmap` or Windows `VirtualAlloc` on first use and serves allocations by advancing an atomic cursor. Individual `deallocate` of a pointer inside that region does not rewind the cursor. If the region cannot satisfy a layout, `try_alloc` returns `Err(())` and the `GlobalAlloc` impl falls back to the system allocator.
 
 The release binary prints the cursor before and after it builds two `Vec`s, the bump-allocation counter, and the mapped base address.
+
+Supported targets are Linux and Windows. Other operating systems are rejected at compile time until a native mapping backend is added.
 
 ## Behavior
 
