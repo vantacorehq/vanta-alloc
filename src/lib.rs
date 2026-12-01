@@ -259,6 +259,18 @@ mod tests {
     }
 
     #[test]
+    fn zero_sized_requests_receive_distinct_aligned_addresses() {
+        let region = Region::new(64, 16);
+        let arena = region.arena();
+        let layout = Layout::from_size_align(0, 16).unwrap();
+        let first = arena.try_alloc(layout).unwrap();
+        let second = arena.try_alloc(layout).unwrap();
+        assert_ne!(first, second);
+        assert_eq!((first as usize) % 16, 0);
+        assert_eq!((second as usize) % 16, 0);
+    }
+
+    #[test]
     fn two_blocks_do_not_overlap() {
         let region = Region::new(4096, 64);
         let arena = region.arena();
