@@ -1,7 +1,7 @@
 //! Bump allocator used by the `vanta-alloc` demo.
 //!
 //! Individual deallocation does not rewind the cursor. The mapped region is
-//! requested with `mmap` on first use of a [`BumpAllocator::new`] value.
+//! requested through the native OS mapping backend on first use of a [`BumpAllocator::new`] value.
 //! A caller-provided region ([`BumpAllocator::from_region`]) is used by tests
 //! and does not call `mmap`. When the bump region cannot satisfy a layout,
 //! [`try_alloc`] returns `Err`. The `GlobalAlloc` impl falls back to the
@@ -92,7 +92,7 @@ unsafe impl Sync for BumpAllocator {}
 unsafe impl Send for BumpAllocator {}
 
 impl BumpAllocator {
-    /// Empty mmap-backed arena. The mapping is created on the first allocation.
+    /// Empty OS-backed arena. The mapping is created on the first allocation.
     pub const fn new(capacity: usize) -> Self {
         Self {
             offset: AtomicUsize::new(0),
@@ -133,12 +133,12 @@ impl BumpAllocator {
         self.bump_allocs.load(Ordering::Relaxed)
     }
 
-    /// Base address of the region, or 0 if `mmap` has not run yet.
+    /// Base address of the region, or 0 if the OS mapping has not run yet.
     pub fn region_start(&self) -> usize {
         self.start.load(Ordering::Acquire)
     }
 
-    fn init_mmap(&self) -> Result<(), AllocError> {
+    fn init_region(&self) -> Result<(), AllocError> {
         if self.start.load(Ordering::Acquire) != 0 {
             return Ok(());
         }
@@ -166,7 +166,7 @@ impl BumpAllocator {
     /// the system allocator and does not rewind on failure.
     pub fn try_alloc(&self, layout: Layout) -> Result<*mut u8, AllocError> {
         if self.start.load(Ordering::Acquire) == 0 {
-            self.init_mmap()?;
+            self.init_region()?;
         }
         let size = layout.size().max(1);
         let align = layout.align();
