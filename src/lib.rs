@@ -24,7 +24,14 @@ const MAP_ANONYMOUS: i32 = 0x20;
 
 #[cfg(target_os = "linux")]
 unsafe extern "C" {
-    fn mmap(addr: *mut c_void, length: usize, prot: i32, flags: i32, fd: i32, offset: i64) -> *mut c_void;
+    fn mmap(
+        addr: *mut c_void,
+        length: usize,
+        prot: i32,
+        flags: i32,
+        fd: i32,
+        offset: i64,
+    ) -> *mut c_void;
     fn munmap(addr: *mut c_void, length: usize) -> i32;
 }
 
@@ -34,7 +41,12 @@ use std::ffi::c_void;
 #[cfg(windows)]
 #[link(name = "kernel32")]
 unsafe extern "system" {
-    fn VirtualAlloc(address: *mut c_void, size: usize, allocation_type: u32, protect: u32) -> *mut c_void;
+    fn VirtualAlloc(
+        address: *mut c_void,
+        size: usize,
+        allocation_type: u32,
+        protect: u32,
+    ) -> *mut c_void;
     fn VirtualFree(address: *mut c_void, size: usize, free_type: u32) -> i32;
 }
 
@@ -44,7 +56,14 @@ compile_error!("vanta-alloc currently supports Linux and Windows targets");
 #[cfg(target_os = "linux")]
 fn map_region(size: usize) -> Option<*mut u8> {
     let ptr = unsafe {
-        mmap(std::ptr::null_mut(), size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0)
+        mmap(
+            std::ptr::null_mut(),
+            size,
+            PROT_READ | PROT_WRITE,
+            MAP_PRIVATE | MAP_ANONYMOUS,
+            -1,
+            0,
+        )
     };
     if ptr.is_null() || ptr == usize::MAX as *mut c_void {
         None
@@ -58,7 +77,12 @@ fn map_region(size: usize) -> Option<*mut u8> {
     const MEM_COMMIT_RESERVE: u32 = 0x3000;
     const PAGE_READWRITE: u32 = 0x04;
     let ptr = unsafe {
-        VirtualAlloc(std::ptr::null_mut(), size, MEM_COMMIT_RESERVE, PAGE_READWRITE)
+        VirtualAlloc(
+            std::ptr::null_mut(),
+            size,
+            MEM_COMMIT_RESERVE,
+            PAGE_READWRITE,
+        )
     };
     (!ptr.is_null()).then(|| ptr.cast())
 }
@@ -282,7 +306,6 @@ mod tests {
         let ptr = arena.try_alloc(layout).unwrap();
         assert_eq!((ptr as usize) % 64, 0);
     }
-
 
     #[test]
     fn lazy_mapping_backend_returns_aligned_memory() {
