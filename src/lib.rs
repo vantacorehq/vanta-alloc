@@ -136,7 +136,7 @@ impl BumpAllocator {
         if self.start.load(Ordering::Acquire) == 0 {
             self.init_mmap()?;
         }
-        let size = layout.size();
+        let size = layout.size().max(1);
         let align = layout.align();
         let mut current = self.offset.load(Ordering::Relaxed);
         loop {
