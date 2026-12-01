@@ -11,7 +11,7 @@
 
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::os::raw::c_void;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 const PROT_READ: i32 = 1;
 const PROT_WRITE: i32 = 2;
@@ -39,6 +39,7 @@ pub struct BumpAllocator {
     offset: AtomicUsize,
     start: AtomicUsize,
     capacity: usize,
+    owns_region: AtomicBool,
     /// Successful bump allocations (not system-allocator fallbacks).
     bump_allocs: AtomicUsize,
 }
@@ -53,6 +54,7 @@ impl BumpAllocator {
             offset: AtomicUsize::new(0),
             start: AtomicUsize::new(0),
             capacity,
+            owns_region: AtomicBool::new(false),
             bump_allocs: AtomicUsize::new(0),
         }
     }
@@ -63,8 +65,8 @@ impl BumpAllocator {
     ///
     /// `start` must point at `capacity` writable bytes that stay alive and
     /// are not mutated except through this allocator, for the allocator's
-    /// lifetime. `start` should be aligned for the layouts that will be
-    /// requested.
+    /// lifetime. The allocator aligns each returned address; the base itself
+    /// does not need to satisfy every requested alignment.
     pub unsafe fn from_region(start: *mut u8, capacity: usize) -> Self {
         Self {
             offset: AtomicUsize::new(0),
@@ -91,9 +93,12 @@ impl BumpAllocator {
         self.start.load(Ordering::Acquire)
     }
 
-    fn init_mmap(&self) {
+    fn init_mmap(&self) -> Result<(), AllocError> {
         if self.start.load(Ordering::Acquire) != 0 {
-            return;
+            return Ok(());
+        }
+        if self.capacity == 0 {
+            return Err(AllocError);
         }
         let ptr = unsafe {
             mmap(
@@ -106,7 +111,7 @@ impl BumpAllocator {
             )
         };
         if ptr.is_null() || ptr == usize::MAX as *mut c_void {
-            panic!("mmap failed to allocate heap");
+            return Err(AllocError);
         }
         if self
             .start
@@ -116,7 +121,10 @@ impl BumpAllocator {
             unsafe {
                 munmap(ptr, self.capacity);
             }
+        } else {
+            self.owns_region.store(true, Ordering::Release);
         }
+        Ok(())
     }
 
     /// Reserve `layout` from the bump region.
@@ -125,13 +133,16 @@ impl BumpAllocator {
     /// the system allocator and does not rewind on failure.
     pub fn try_alloc(&self, layout: Layout) -> Result<*mut u8, AllocError> {
         if self.start.load(Ordering::Acquire) == 0 {
-            self.init_mmap();
+            self.init_mmap()?;
         }
         let size = layout.size();
         let align = layout.align();
         let mut current = self.offset.load(Ordering::Relaxed);
         loop {
-            let aligned = (current + align - 1) & !(align - 1);
+            let base = self.start.load(Ordering::Acquire);
+            let current_addr = base.checked_add(current).ok_or(AllocError)?;
+            let aligned_addr = current_addr.checked_add(align - 1).ok_or(AllocError)? & !(align - 1);
+            let aligned = aligned_addr.checked_sub(base).ok_or(AllocError)?;
             let new_offset = aligned.checked_add(size).ok_or(AllocError)?;
             if new_offset > self.capacity {
                 return Err(AllocError);
@@ -169,6 +180,17 @@ impl BumpAllocator {
         let in_region = start != 0 && addr >= start && addr < start.saturating_add(self.capacity);
         if !in_region {
             unsafe { System.dealloc(ptr, layout) };
+        }
+    }
+}
+
+impl Drop for BumpAllocator {
+    fn drop(&mut self) {
+        if self.owns_region.swap(false, Ordering::AcqRel) {
+            let start = self.start.load(Ordering::Acquire);
+            if start != 0 {
+                unsafe { munmap(start as *mut c_void, self.capacity); }
+            }
         }
     }
 }
