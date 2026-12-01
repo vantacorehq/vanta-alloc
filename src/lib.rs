@@ -142,7 +142,8 @@ impl BumpAllocator {
         loop {
             let base = self.start.load(Ordering::Acquire);
             let current_addr = base.checked_add(current).ok_or(AllocError)?;
-            let aligned_addr = current_addr.checked_add(align - 1).ok_or(AllocError)? & !(align - 1);
+            let aligned_addr =
+                current_addr.checked_add(align - 1).ok_or(AllocError)? & !(align - 1);
             let aligned = aligned_addr.checked_sub(base).ok_or(AllocError)?;
             let new_offset = aligned.checked_add(size).ok_or(AllocError)?;
             if new_offset > self.capacity {
@@ -190,7 +191,9 @@ impl Drop for BumpAllocator {
         if self.owns_region.swap(false, Ordering::AcqRel) {
             let start = self.start.load(Ordering::Acquire);
             if start != 0 {
-                unsafe { munmap(start as *mut c_void, self.capacity); }
+                unsafe {
+                    munmap(start as *mut c_void, self.capacity);
+                }
             }
         }
     }
