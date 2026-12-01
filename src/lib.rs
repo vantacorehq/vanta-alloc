@@ -72,6 +72,7 @@ impl BumpAllocator {
             offset: AtomicUsize::new(0),
             start: AtomicUsize::new(start as usize),
             capacity,
+            owns_region: AtomicBool::new(false),
             bump_allocs: AtomicUsize::new(0),
         }
     }
@@ -235,6 +236,24 @@ mod tests {
         fn drop(&mut self) {
             unsafe { dealloc(self.ptr, self.layout) }
         }
+    }
+
+
+    #[test]
+    fn aligns_absolute_addresses_from_unaligned_regions() {
+        let region = Region::new(512, 16);
+        let start = unsafe { region.ptr.add(1) };
+        let arena = unsafe { BumpAllocator::from_region(start, 511) };
+        let layout = Layout::from_size_align(32, 64).unwrap();
+        let ptr = arena.try_alloc(layout).unwrap();
+        assert_eq!((ptr as usize) % 64, 0);
+    }
+
+    #[test]
+    fn zero_capacity_returns_error_without_panicking() {
+        let arena = BumpAllocator::new(0);
+        let layout = Layout::from_size_align(1, 1).unwrap();
+        assert_eq!(arena.try_alloc(layout), Err(AllocError));
     }
 
     #[test]
