@@ -283,6 +283,17 @@ mod tests {
         assert_eq!((ptr as usize) % 64, 0);
     }
 
+
+    #[test]
+    fn lazy_mapping_backend_returns_aligned_memory() {
+        let arena = BumpAllocator::new(4096);
+        let layout = Layout::from_size_align(128, 64).unwrap();
+        let ptr = arena.try_alloc(layout).unwrap();
+        assert_eq!((ptr as usize) % 64, 0);
+        assert_ne!(arena.region_start(), 0);
+        assert!(arena.cursor() >= layout.size());
+    }
+
     #[test]
     fn zero_capacity_returns_error_without_panicking() {
         let arena = BumpAllocator::new(0);
