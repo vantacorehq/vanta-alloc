@@ -309,6 +309,35 @@ mod tests {
     }
 
     #[test]
+    fn concurrent_allocations_never_overlap() {
+        use std::sync::Arc;
+        use std::thread;
+
+        let region = Region::new(64 * 1024, 64);
+        let arena = Arc::new(region.arena());
+        let workers = (0..8)
+            .map(|_| {
+                let arena = Arc::clone(&arena);
+                thread::spawn(move || {
+                    let layout = Layout::from_size_align(32, 16).unwrap();
+                    (0..128)
+                        .map(|_| arena.try_alloc(layout).unwrap() as usize)
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let mut addresses = workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>();
+        addresses.sort_unstable();
+
+        assert_eq!(addresses.len(), 8 * 128);
+        assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 32));
+    }
+
+    #[test]
     fn lazy_mapping_backend_returns_aligned_memory() {
         let arena = BumpAllocator::new(4096);
         let layout = Layout::from_size_align(128, 64).unwrap();
