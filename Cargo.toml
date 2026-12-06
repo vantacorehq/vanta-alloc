@@ -11,3 +11,7 @@ categories = ["memory-management"]
 
 [dependencies]
 # Zero external dependencies by design.
+
+[[bench]]
+name = "alloc"
+harness = false
