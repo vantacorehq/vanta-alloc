@@ -173,7 +173,7 @@ impl BumpAllocator {
         let ptr = map_region(self.capacity).ok_or(AllocError)?;
         if self
             .start
-            .compare_exchange(0, ptr as usize, Ordering::Release, Ordering::Acquire)
+            .compare_exchange(0, ptr as usize, Ordering::AcqRel, Ordering::Acquire)
             .is_err()
         {
             unsafe {
@@ -335,6 +335,36 @@ mod tests {
 
         assert_eq!(addresses.len(), 8 * 128);
         assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 32));
+    }
+
+    #[test]
+    fn concurrent_first_allocations_share_one_live_mapping() {
+        use std::sync::Arc;
+        use std::thread;
+
+        let arena = Arc::new(BumpAllocator::new(64 * 1024));
+        let workers = (0..8)
+            .map(|_| {
+                let arena = Arc::clone(&arena);
+                thread::spawn(move || {
+                    let layout = Layout::from_size_align(32, 16).unwrap();
+                    (0..128)
+                        .map(|_| arena.try_alloc(layout).unwrap() as usize)
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let mut addresses = workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>();
+        addresses.sort_unstable();
+
+        assert_eq!(addresses.len(), 8 * 128);
+        assert_ne!(arena.region_start(), 0);
+        assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 32));
+        assert_eq!(arena.bump_allocs(), 8 * 128);
     }
 
     #[test]
