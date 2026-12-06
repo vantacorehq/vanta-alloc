@@ -20,6 +20,7 @@ Supported targets are Linux and Windows. Other operating systems are rejected at
 2. **Bump allocation:** compare-and-swap reserves an aligned span and returns a pointer into the region.
 3. **No individual reclaim:** `deallocate` of an in-region pointer leaves the cursor where it is.
 4. **Exhaustion:** `try_alloc` fails when the cursor would pass the end of the region.
+5. **Arena reuse:** `unsafe reset(&mut self)` rewinds the cursor only when the caller has retired every previous allocation; it does not run destructors.
 
 Most unit tests use caller-provided buffers; a separate backend test exercises the native lazy mapping path.
 
