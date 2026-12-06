@@ -156,7 +156,8 @@ impl BumpAllocator {
 
     /// Remaining bytes after the current cursor; future alignment padding can reduce usable capacity.
     pub fn remaining_capacity(&self) -> usize {
-        self.capacity.saturating_sub(self.offset.load(Ordering::Relaxed))
+        self.capacity
+            .saturating_sub(self.offset.load(Ordering::Relaxed))
     }
 
     /// Reset the bump cursor so the region can be reused.
