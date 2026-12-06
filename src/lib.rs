@@ -154,7 +154,7 @@ impl BumpAllocator {
         self.capacity
     }
 
-    /// Remaining bytes in the arena, excluding any alignment padding not yet used.
+    /// Remaining bytes after the current cursor; future alignment padding can reduce usable capacity.
     pub fn remaining_capacity(&self) -> usize {
         self.capacity.saturating_sub(self.offset.load(Ordering::Relaxed))
     }
