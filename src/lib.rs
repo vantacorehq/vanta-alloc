@@ -154,6 +154,23 @@ impl BumpAllocator {
         self.capacity
     }
 
+    /// Remaining bytes in the arena, excluding any alignment padding not yet used.
+    pub fn remaining_capacity(&self) -> usize {
+        self.capacity.saturating_sub(self.offset.load(Ordering::Relaxed))
+    }
+
+    /// Reset the bump cursor so the region can be reused.
+    ///
+    /// # Safety
+    ///
+    /// The caller must ensure that no pointers or references to previous
+    /// allocations are still used. Resetting does not run destructors and
+    /// allows subsequent allocations to overlap every previous allocation.
+    pub unsafe fn reset(&mut self) {
+        self.offset.store(0, Ordering::Relaxed);
+        self.bump_allocs.store(0, Ordering::Relaxed);
+    }
+
     pub fn bump_allocs(&self) -> usize {
         self.bump_allocs.load(Ordering::Relaxed)
     }
@@ -435,6 +452,24 @@ mod tests {
         arena.try_alloc(layout).unwrap();
         assert!(arena.cursor() > mid);
         assert_eq!(arena.bump_allocs(), 2);
+    }
+
+    #[test]
+    fn reset_reuses_the_region_after_the_caller_retires_old_allocations() {
+        let region = Region::new(256, 64);
+        let mut arena = region.arena();
+        let layout = Layout::from_size_align(64, 16).unwrap();
+        let first = arena.try_alloc(layout).unwrap();
+        assert_eq!(arena.bump_allocs(), 1);
+        assert!(arena.remaining_capacity() < arena.capacity());
+
+        unsafe { arena.reset() };
+        assert_eq!(arena.cursor(), 0);
+        assert_eq!(arena.bump_allocs(), 0);
+        assert_eq!(arena.remaining_capacity(), arena.capacity());
+
+        let reused = arena.try_alloc(layout).unwrap();
+        assert_eq!(reused, first);
     }
 
     #[test]
