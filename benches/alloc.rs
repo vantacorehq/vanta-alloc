@@ -16,7 +16,7 @@ const BLOCK_SIZE: usize = 64;
 const ALIGNMENT: usize = 16;
 
 fn bump_round() -> Duration {
-    let mut arena = BumpAllocator::new(OPS * BLOCK_SIZE + 4096);
+    let arena = BumpAllocator::new(OPS * BLOCK_SIZE + 4096);
     let layout = Layout::from_size_align(BLOCK_SIZE, ALIGNMENT).unwrap();
     let warmup = arena.try_alloc(layout).unwrap();
     black_box(warmup);
