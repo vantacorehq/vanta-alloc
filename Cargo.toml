@@ -6,8 +6,8 @@ description = "Low-level allocation primitives focused on predictable memory beh
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/vantacorehq/vanta-alloc"
-keywords = ["allocator", "memory", "no-std", "systems"]
-categories = ["memory-management", "no-std"]
+keywords = ["allocator", "memory", "bump-allocator", "systems"]
+categories = ["memory-management"]
 
 [dependencies]
 # Zero external dependencies by design.
