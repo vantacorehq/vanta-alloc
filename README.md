@@ -31,3 +31,16 @@ cargo test
 cargo build --release
 ./target/release/vanta-alloc
 ```
+
+## Benchmark
+
+Run the allocation-only comparison against the platform system allocator:
+
+```bash
+cargo bench --bench alloc
+```
+
+The benchmark warms both allocators, retains allocations during the timed
+section, reports the median of nine rounds, and excludes deallocation and
+arena construction. Treat the result as machine-specific measurement, not a
+portable speed guarantee.
