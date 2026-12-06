@@ -224,10 +224,12 @@ impl BumpAllocator {
             if new_offset > self.capacity {
                 return Err(AllocError);
             }
+            // The cursor only reserves disjoint ranges; it does not publish
+            // initialized objects. Atomic modification order is sufficient.
             match self.offset.compare_exchange_weak(
                 current,
                 new_offset,
-                Ordering::SeqCst,
+                Ordering::Relaxed,
                 Ordering::Relaxed,
             ) {
                 Ok(_) => {
