@@ -348,6 +348,19 @@ mod tests {
     }
 
     #[test]
+    fn global_allocator_falls_back_to_system_after_arena_exhaustion() {
+        let arena = BumpAllocator::new(64);
+        let layout = Layout::from_size_align(128, 16).unwrap();
+
+        let ptr = unsafe { GlobalAlloc::alloc(&arena, layout) };
+        assert!(!ptr.is_null());
+        assert_eq!(arena.bump_allocs(), 0);
+        assert_ne!(arena.region_start(), 0);
+
+        unsafe { GlobalAlloc::dealloc(&arena, ptr, layout) };
+    }
+
+    #[test]
     fn zero_capacity_returns_error_without_panicking() {
         let arena = BumpAllocator::new(0);
         let layout = Layout::from_size_align(1, 1).unwrap();
