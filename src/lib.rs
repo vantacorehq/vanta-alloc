@@ -394,9 +394,7 @@ mod tests {
         addresses.sort_unstable();
 
         assert_eq!(addresses.len(), CAPACITY / BLOCK);
-        assert!(addresses
-            .windows(2)
-            .all(|pair| pair[1] - pair[0] == BLOCK));
+        assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] == BLOCK));
         assert!(arena.cursor() <= arena.capacity());
         assert_eq!(arena.bump_allocs(), CAPACITY / BLOCK);
     }
