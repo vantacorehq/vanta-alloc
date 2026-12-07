@@ -250,7 +250,7 @@ impl BumpAllocator {
 
     /// Reserve `layout` from the bump region.
     ///
-    /// Returns `Err(())` when the region is exhausted. Does not fall back to
+    /// Returns `Err(AllocError)` when the region is exhausted. Does not fall back to
     /// the system allocator and does not rewind on failure.
     pub fn try_alloc(&self, layout: Layout) -> Result<*mut u8, AllocError> {
         if self.start.load(Ordering::Acquire) == 0 {
