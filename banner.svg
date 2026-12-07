@@ -1,25 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-labelledby="title desc">
-<title id="title">VANTA ALLOC — Native memory allocation</title><desc id="desc">A mapped memory arena with aligned allocation blocks, atomic cursor reservation and controlled reset boundaries.</desc>
-<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#080b0e"/><stop offset=".5" stop-color="#1a1b1b"/><stop offset="1" stop-color="#080a0c"/></linearGradient><radialGradient id="aura"><stop stop-color="#bd843e" stop-opacity=".24"/><stop offset="1" stop-color="#bd843e" stop-opacity="0"/></radialGradient><linearGradient id="amber" x2="1" y2="0"><stop stop-color="#805326"/><stop offset=".5" stop-color="#f1cb8d"/><stop offset="1" stop-color="#a46e36"/></linearGradient><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="#e2b675" stroke-opacity=".065"/></pattern><filter id="glow"><feGaussianBlur stdDeviation="12"/></filter></defs>
-<rect width="1600" height="500" fill="url(#bg)"/><ellipse cx="1170" cy="230" rx="560" ry="370" fill="url(#aura)"/><rect width="1600" height="500" fill="url(#grid)"/>
-<path d="M0 34H1600M0 466H1600" stroke="#a87a43" stroke-opacity=".4"/><path d="M58 70H1542" stroke="#8f6a3c" stroke-opacity=".28"/>
-<g fill="#d4aa70" font-family="monospace" font-size="11" letter-spacing="3"><text x="76" y="92">VANTACORE SYSTEMS / NATIVE MEMORY</text><text x="1524" y="92" text-anchor="end">06 — ARENA ALLOCATOR</text></g>
-<text x="72" y="222" fill="#f5f0e8" font-family="Arial,sans-serif" font-size="96" font-weight="700" letter-spacing="-3">VANTA ALLOC</text>
-<text x="78" y="272" fill="#c4b39b" font-family="monospace" font-size="17" letter-spacing="2">ATOMIC BUMP CURSOR  /  MAPPED ARENA  /  ALIGNMENT CONTROL</text>
-<path d="M78 306H620" stroke="#8c673d"/><path d="M78 316H390" stroke="#edc78b" stroke-width="2"/>
-<g fill="#9c8465" font-family="monospace" font-size="10" letter-spacing="2"><text x="78" y="350">ZERO DEPENDENCIES</text><text x="290" y="350">PAGE MAPPING</text><text x="450" y="350">RESETTABLE ARENA</text></g>
-<g transform="translate(770 90)">
- <rect x="0" y="0" width="760" height="310" rx="3" fill="#0d1113" stroke="#9c7648"/>
- <rect x="12" y="12" width="736" height="286" fill="none" stroke="#51412e"/>
- <text x="34" y="42" fill="#b99a6e" font-family="monospace" font-size="10" letter-spacing="2">VIRTUAL MEMORY REGION / ALIGNED RESERVATIONS</text>
- <rect x="34" y="78" width="690" height="128" fill="#11181a" stroke="#78603f"/>
- <g stroke="#554a39" stroke-width="1"><path d="M103 78V206M172 78V206M241 78V206M310 78V206M379 78V206M448 78V206M517 78V206M586 78V206M655 78V206"/><path d="M34 142H724"/></g>
- <g fill="#dca960" fill-opacity=".22" stroke="#d9a55f" stroke-width="1.5"><rect x="35" y="79" width="137" height="62"/><rect x="172" y="143" width="207" height="62"/><rect x="379" y="79" width="69" height="62"/></g>
- <g fill="#e4c89c" font-family="monospace" font-size="10"><text x="52" y="116">BLOCK A</text><text x="190" y="180">BLOCK B / ALIGNED</text><text x="392" y="116">BLOCK C</text></g>
- <path d="M448 65V222" stroke="url(#amber)" stroke-width="4"/><path d="M436 70l12-14 12 14M436 217l12 14 12-14" fill="none" stroke="#edc78b" stroke-width="2"/>
- <text x="466" y="65" fill="#e4c18d" font-family="monospace" font-size="10">ATOMIC CURSOR</text>
- <g transform="translate(34 246)"><path d="M0 0H690" stroke="#6f5738" stroke-dasharray="4 7"/><circle cx="0" cy="0" r="4" fill="#e7bd7e"/><circle cx="690" cy="0" r="4" fill="#e7bd7e"/><text x="0" y="22" fill="#987d58" font-family="monospace" font-size="10">BASE</text><text x="345" y="22" text-anchor="middle" fill="#987d58" font-family="monospace" font-size="10">ALLOCATED / MONOTONIC</text><text x="690" y="22" text-anchor="end" fill="#987d58" font-family="monospace" font-size="10">CAPACITY</text></g>
- <text x="379" y="294" text-anchor="middle" fill="#b28d5a" font-family="monospace" font-size="10" letter-spacing="2">CAS RESERVATION  /  EXPLICIT RESET LIFETIME</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="500" viewBox="0 0 1600 500" role="img" aria-labelledby="t d">
+<title id="t">VANTA-ALLOC — native mapped arena allocator</title><desc id="d">A virtual memory arena with aligned reservations, an atomic monotonic cursor, platform mapping boundaries and explicit reset lifetime.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#07090a"/><stop offset=".55" stop-color="#171a19"/><stop offset="1" stop-color="#080a0a"/></linearGradient><linearGradient id="metal" x2="1"><stop stop-color="#74512d"/><stop offset=".5" stop-color="#e0c08a"/><stop offset="1" stop-color="#87613b"/></linearGradient><pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#d0bd9b" stroke-opacity=".045"/></pattern></defs>
+<rect width="1600" height="500" fill="url(#bg)"/><rect width="1600" height="500" fill="url(#grid)"/>
+<path d="M64 42H1536M64 458H1536" stroke="#856544" stroke-opacity=".5"/>
+<g fill="#b7a17e" font-family="monospace" font-size="12" letter-spacing="3"><text x="78" y="78">VANTACORE SYSTEMS / MEMORY SUBSYSTEMS</text><text x="1522" y="78" text-anchor="end">NATIVE VIRTUAL MEMORY</text></g>
+<text x="76" y="220" fill="#f2eee8" font-family="Arial,sans-serif" font-size="88" font-weight="700" letter-spacing="-3">VANTA-ALLOC</text>
+<text x="82" y="270" fill="#b0b4ae" font-family="monospace" font-size="16" letter-spacing="2">MAPPED ARENA · ATOMIC RESERVATION · EXPLICIT LIFETIME</text>
+<path d="M82 306H620" stroke="url(#metal)" stroke-width="2"/>
+<g fill="#938875" font-family="monospace" font-size="11" letter-spacing="2"><text x="82" y="342">LINUX MMAP</text><text x="250" y="342">WINDOWS VIRTUALALLOC</text><text x="510" y="342">CAS CURSOR</text></g>
+<g transform="translate(780 112)">
+ <rect x="0" y="0" width="690" height="244" fill="#0d1110" stroke="#8c704c"/>
+ <rect x="12" y="12" width="666" height="220" fill="none" stroke="#4b4438"/>
+ <g stroke="#48463d"><path d="M82 48V188M152 48V188M222 48V188M292 48V188M362 48V188M432 48V188M502 48V188M572 48V188M642 48V188"/><path d="M28 118H662"/></g>
+ <rect x="28" y="49" width="124" height="68" fill="#c39a5d" fill-opacity=".18" stroke="#cba56d"/><rect x="152" y="119" width="210" height="68" fill="#c39a5d" fill-opacity=".14" stroke="#cba56d"/><rect x="362" y="49" width="70" height="68" fill="#c39a5d" fill-opacity=".2" stroke="#cba56d"/>
+ <g fill="#e0cba7" font-family="monospace" font-size="10"><text x="42" y="88">RESERVATION A</text><text x="168" y="159">ALIGNED REGION B</text><text x="372" y="88">REGION C</text></g>
+ <path d="M432 35V203" stroke="url(#metal)" stroke-width="4"/><path d="M421 42L432 29L443 42M421 196L432 209L443 196" fill="none" stroke="#e0c08a" stroke-width="2"/>
+ <text x="452" y="38" fill="#d8b987" font-family="monospace" font-size="10">ATOMIC CURSOR</text>
+ <path d="M28 211H662" stroke="#806544" stroke-dasharray="4 7"/>
+ <g fill="#9e8c70" font-family="monospace" font-size="10" letter-spacing="1"><text x="28" y="229">BASE</text><text x="345" y="229" text-anchor="middle">MONOTONIC ALLOCATION FRONTIER</text><text x="662" y="229" text-anchor="end">CAPACITY</text></g>
 </g>
-<path d="M56 430H1544" stroke="#6e512f" stroke-opacity=".7"/><text x="78" y="452" fill="#897354" font-family="monospace" font-size="10" letter-spacing="2">VANTA ALLOC  •  VANTACORE SYSTEMS</text>
+<text x="82" y="426" fill="#796e5c" font-family="monospace" font-size="10" letter-spacing="2">NO PER-ALLOCATION RECLAIM  /  ALIGNMENT-AWARE  /  FALLBACK ON EXHAUSTION</text>
 </svg>
