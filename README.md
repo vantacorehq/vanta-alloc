@@ -6,7 +6,7 @@
 
 **A zero-dependency bump allocator backed by native virtual memory.**
 
-VANTA-ALLOC reserves a contiguous region and serves aligned allocations by advancing an atomic cursor. The implementation provides Linux and Windows mapping backends, a caller-visible allocation path, and an explicit arena reset contract.
+VANTA-ALLOC reserves a contiguous region and serves aligned allocations by advancing an atomic cursor. The implementation provides Linux, macOS and Windows mapping backends, a caller-visible allocation path, and an explicit arena reset contract.
 
 ## Allocation model
 
@@ -39,7 +39,7 @@ atomic cursor reservation
 - **Exhaustion:** `try_alloc` returns `AllocError` when the requested layout does not fit.
 - **Fallback:** the `GlobalAlloc` implementation delegates an allocation to the system allocator when the arena cannot satisfy it.
 
-Linux and Windows are supported. Other operating systems are rejected at compile time until a native mapping backend is implemented.
+Linux, macOS and Windows are supported. Other operating systems are rejected at compile time until a native mapping backend is implemented.
 
 ## Build and run
 
