@@ -10,20 +10,22 @@
 //! region are not reclaimed.
 
 use std::alloc::{GlobalAlloc, Layout, System};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 use std::os::raw::c_void;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const PROT_READ: i32 = 1;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const PROT_WRITE: i32 = 2;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 const MAP_PRIVATE: i32 = 0x02;
 #[cfg(target_os = "linux")]
 const MAP_ANONYMOUS: i32 = 0x20;
+#[cfg(target_os = "macos")]
+const MAP_ANONYMOUS: i32 = 0x1000;
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 unsafe extern "C" {
     fn mmap(
         addr: *mut c_void,
@@ -51,10 +53,10 @@ unsafe extern "system" {
     fn VirtualFree(address: *mut c_void, size: usize, free_type: u32) -> i32;
 }
 
-#[cfg(not(any(target_os = "linux", windows)))]
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 compile_error!("vanta-alloc currently supports Linux and Windows targets");
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn map_region(size: usize) -> Option<*mut u8> {
     let ptr = unsafe {
         mmap(
@@ -88,7 +90,7 @@ fn map_region(size: usize) -> Option<*mut u8> {
     (!ptr.is_null()).then(|| ptr.cast())
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 unsafe fn unmap_region(ptr: *mut u8, size: usize) {
     let _ = unsafe { munmap(ptr.cast(), size) };
 }
