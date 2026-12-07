@@ -36,3 +36,5 @@ jobs:
           cargo audit --deny warnings
       - name: Test release profile
         run: cargo test --release --all-targets
+      - name: Test documentation examples
+        run: cargo test --doc
