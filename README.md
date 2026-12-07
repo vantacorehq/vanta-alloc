@@ -51,6 +51,27 @@ cargo build --release
 
 The release executable reports the cursor before and after constructing two `Vec` values, the bump-allocation counter, and the mapped base address.
 
+## Runtime controls and diagnostics
+
+```rust
+use std::alloc::Layout;
+use vanta_alloc::BumpAllocator;
+
+let arena = BumpAllocator::new(1024 * 1024);
+arena.warm_up()?; // perform the OS mapping before latency-sensitive work
+
+let layout = Layout::from_size_align(128, 64)?;
+let block = arena.try_alloc_zeroed(layout)?;
+let snapshot = arena.stats();
+assert!(snapshot.mapped);
+assert!(snapshot.bump_allocations >= 1);
+# Ok::<(), Box<dyn std::error::Error>>(())
+```
+
+- warm_up maps the backing region without consuming arena capacity.
+- try_alloc_zeroed reserves a normally aligned block and clears the complete requested layout before returning it.
+- stats reports capacity, cursor, remaining bytes, successful bump reservations and mapping state. Its fields are independent atomic snapshots, not a linearizable view during concurrent allocation.
+
 ## Benchmark
 
 ```bash
