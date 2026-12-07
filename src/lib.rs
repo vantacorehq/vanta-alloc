@@ -234,7 +234,14 @@ impl BumpAllocator {
             ) {
                 Ok(_) => {
                     let start = self.start.load(Ordering::Acquire);
-                    self.bump_allocs.fetch_add(1, Ordering::Relaxed);
+                    // This counter is diagnostic only. Saturate instead of
+                    // wrapping so long-running arenas never report a smaller
+                    // allocation count after usize::MAX successful reservations.
+                    let _ = self.bump_allocs.fetch_update(
+                        Ordering::Relaxed,
+                        Ordering::Relaxed,
+                        |count| Some(count.saturating_add(1)),
+                    );
                     return Ok((start + aligned) as *mut u8);
                 }
                 Err(actual) => current = actual,
@@ -355,6 +362,53 @@ mod tests {
 
         assert_eq!(addresses.len(), 8 * 128);
         assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 32));
+    }
+
+    #[test]
+    fn concurrent_exhaustion_never_reserves_outside_the_region() {
+        use std::sync::Arc;
+        use std::thread;
+
+        const CAPACITY: usize = 4096;
+        const BLOCK: usize = 64;
+        let region = Region::new(CAPACITY, 64);
+        let arena = Arc::new(region.arena());
+        let workers = (0..8)
+            .map(|_| {
+                let arena = Arc::clone(&arena);
+                thread::spawn(move || {
+                    let layout = Layout::from_size_align(BLOCK, 16).unwrap();
+                    let mut allocations = Vec::new();
+                    while let Ok(ptr) = arena.try_alloc(layout) {
+                        allocations.push(ptr as usize);
+                    }
+                    allocations
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let mut addresses = workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>();
+        addresses.sort_unstable();
+
+        assert_eq!(addresses.len(), CAPACITY / BLOCK);
+        assert!(addresses
+            .windows(2)
+            .all(|pair| pair[1] - pair[0] == BLOCK));
+        assert!(arena.cursor() <= arena.capacity());
+        assert_eq!(arena.bump_allocs(), CAPACITY / BLOCK);
+    }
+
+    #[test]
+    fn allocation_counter_saturates_instead_of_wrapping() {
+        let region = Region::new(64, 16);
+        let arena = region.arena();
+        arena.bump_allocs.store(usize::MAX, Ordering::Relaxed);
+        let layout = Layout::from_size_align(8, 8).unwrap();
+        arena.try_alloc(layout).unwrap();
+        assert_eq!(arena.bump_allocs(), usize::MAX);
     }
 
     #[test]
