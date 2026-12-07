@@ -54,7 +54,7 @@ unsafe extern "system" {
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
-compile_error!("vanta-alloc currently supports Linux and Windows targets");
+compile_error!("vanta-alloc currently supports Linux, macOS and Windows targets");
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn map_region(size: usize) -> Option<*mut u8> {
