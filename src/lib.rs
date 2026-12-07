@@ -237,11 +237,18 @@ impl BumpAllocator {
                     // This counter is diagnostic only. Saturate instead of
                     // wrapping so long-running arenas never report a smaller
                     // allocation count after usize::MAX successful reservations.
-                    let _ = self.bump_allocs.fetch_update(
-                        Ordering::Relaxed,
-                        Ordering::Relaxed,
-                        |count| Some(count.saturating_add(1)),
-                    );
+                    let mut count = self.bump_allocs.load(Ordering::Relaxed);
+                    while count != usize::MAX {
+                        match self.bump_allocs.compare_exchange_weak(
+                            count,
+                            count + 1,
+                            Ordering::Relaxed,
+                            Ordering::Relaxed,
+                        ) {
+                            Ok(_) => break,
+                            Err(actual) => count = actual,
+                        }
+                    }
                     return Ok((start + aligned) as *mut u8);
                 }
                 Err(actual) => current = actual,
