@@ -103,6 +103,19 @@ unsafe fn unmap_region(ptr: *mut u8, _size: usize) {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AllocError;
 
+/// A diagnostic snapshot of allocator state.
+///
+/// Fields are loaded independently; concurrent allocations can make the
+/// snapshot internally approximate rather than a linearizable transaction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AllocatorStats {
+    pub capacity: usize,
+    pub cursor: usize,
+    pub remaining_capacity: usize,
+    pub bump_allocations: usize,
+    pub mapped: bool,
+}
+
 /// Atomic bump cursor over a fixed region.
 pub struct BumpAllocator {
     offset: AtomicUsize,
@@ -144,6 +157,36 @@ impl BumpAllocator {
             owns_region: AtomicBool::new(false),
             bump_allocs: AtomicUsize::new(0),
         }
+    }
+
+    /// Ensure the backing region is mapped before latency-sensitive work.
+    ///
+    /// This is useful during process initialization when the first allocation
+    /// must not pay the operating-system mapping cost.
+    pub fn warm_up(&self) -> Result<(), AllocError> {
+        self.init_region()
+    }
+
+    /// Return a best-effort snapshot of the allocator's current state.
+    pub fn stats(&self) -> AllocatorStats {
+        let cursor = self.offset.load(Ordering::Relaxed);
+        AllocatorStats {
+            capacity: self.capacity,
+            cursor,
+            remaining_capacity: self.capacity.saturating_sub(cursor),
+            bump_allocations: self.bump_allocs.load(Ordering::Relaxed),
+            mapped: self.start.load(Ordering::Acquire) != 0,
+        }
+    }
+
+    /// Reserve a block and initialize every byte to zero.
+    ///
+    /// The returned block has the same layout and ownership contract as try_alloc.
+    /// Initialization happens before the pointer is returned.
+    pub fn try_alloc_zeroed(&self, layout: Layout) -> Result<*mut u8, AllocError> {
+        let ptr = self.try_alloc(layout)?;
+        unsafe { ptr.write_bytes(0, layout.size()) };
+        Ok(ptr)
     }
 
     pub fn cursor(&self) -> usize {
@@ -444,6 +487,47 @@ mod tests {
         assert_ne!(arena.region_start(), 0);
         assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 32));
         assert_eq!(arena.bump_allocs(), 8 * 128);
+    }
+
+    #[test]
+    fn warm_up_maps_once_without_consuming_arena_capacity() {
+        let arena = BumpAllocator::new(4096);
+        let before = arena.stats();
+        assert!(!before.mapped);
+        assert_eq!(before.cursor, 0);
+        arena.warm_up().unwrap();
+        let after = arena.stats();
+        assert!(after.mapped);
+        assert_eq!(after.cursor, 0);
+        assert_eq!(after.remaining_capacity, 4096);
+        assert_ne!(arena.region_start(), 0);
+    }
+
+    #[test]
+    fn zeroed_allocation_initializes_the_entire_layout() {
+        let region = Region::new(256, 64);
+        let arena = region.arena();
+        let layout = Layout::from_size_align(73, 32).unwrap();
+        let ptr = arena.try_alloc_zeroed(layout).unwrap();
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, layout.size()) };
+        assert!(bytes.iter().all(|byte| *byte == 0));
+        assert_eq!((ptr as usize) % layout.align(), 0);
+        assert_eq!(arena.stats().bump_allocations, 1);
+    }
+
+    #[test]
+    fn stats_report_exhaustion_and_alignment_consumption() {
+        let region = Region::new(128, 64);
+        let arena = region.arena();
+        let layout = Layout::from_size_align(1, 64).unwrap();
+        arena.try_alloc(layout).unwrap();
+        arena.try_alloc(layout).unwrap();
+        let stats = arena.stats();
+        assert_eq!(stats.capacity, 128);
+        assert_eq!(stats.cursor, 65);
+        assert_eq!(stats.remaining_capacity, 63);
+        assert_eq!(stats.bump_allocations, 2);
+        assert!(stats.mapped);
     }
 
     #[test]
