@@ -1,4 +1,4 @@
-//! Bump allocator used by the `vanta-alloc` demo.
+//! Fixed-capacity atomic bump allocator backed by native virtual memory.
 //!
 //! Individual deallocation does not rewind the cursor. The mapped region is
 //! requested through the native OS mapping backend on first use of a [`BumpAllocator::new`] value.
