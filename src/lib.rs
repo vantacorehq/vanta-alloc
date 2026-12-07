@@ -101,9 +101,17 @@ unsafe fn unmap_region(ptr: *mut u8, _size: usize) {
     let _ = unsafe { VirtualFree(ptr.cast(), 0, MEM_RELEASE) };
 }
 
-/// Failure to reserve a block from the fixed bump region.
+/// Failure to initialize or reserve memory from the fixed bump region.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AllocError;
+
+impl std::fmt::Display for AllocError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the bump allocator cannot satisfy the requested allocation")
+    }
+}
+
+impl std::error::Error for AllocError {}
 
 /// A diagnostic snapshot of allocator state.
 ///
@@ -560,6 +568,15 @@ mod tests {
         let arena = BumpAllocator::new(0);
         let layout = Layout::from_size_align(1, 1).unwrap();
         assert_eq!(arena.try_alloc(layout), Err(AllocError));
+    }
+
+    #[test]
+    fn allocation_error_implements_standard_error_traits() {
+        let error: Box<dyn std::error::Error> = Box::new(AllocError);
+        assert_eq!(
+            error.to_string(),
+            "the bump allocator cannot satisfy the requested allocation"
+        );
     }
 
     #[test]
