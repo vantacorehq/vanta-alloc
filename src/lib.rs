@@ -102,6 +102,22 @@ unsafe fn unmap_region(ptr: *mut u8, _size: usize) {
 }
 
 /// Failure to initialize or reserve memory from the fixed bump region.
+///
+/// The error implements [`std::error::Error`], so allocation failures can be
+/// propagated with `?` from functions returning a boxed error.
+///
+/// ```
+/// use std::alloc::Layout;
+/// use vanta_alloc::BumpAllocator;
+///
+/// fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let arena = BumpAllocator::new(1024);
+///     arena.warm_up()?;
+///     let layout = Layout::from_size_align(128, 64)?;
+///     let _block = arena.try_alloc_zeroed(layout)?;
+///     Ok(())
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AllocError;
 
