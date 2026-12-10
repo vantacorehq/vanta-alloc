@@ -608,6 +608,19 @@ mod tests {
     }
 
     #[test]
+    fn zeroed_allocation_initializes_the_entire_requested_layout() {
+        let region = Region::new(512, 64);
+        let arena = region.arena();
+        let layout = Layout::from_size_align(137, 32).unwrap();
+        let ptr = arena.try_alloc_zeroed(layout).unwrap();
+        assert_eq!((ptr as usize) % layout.align(), 0);
+        let bytes = unsafe { std::slice::from_raw_parts(ptr, layout.size()) };
+        assert!(bytes.iter().all(|byte| *byte == 0));
+        assert_eq!(arena.bump_allocs(), 1);
+        assert!(arena.cursor() >= layout.size());
+    }
+
+    #[test]
     fn two_blocks_do_not_overlap() {
         let region = Region::new(4096, 64);
         let arena = region.arena();
