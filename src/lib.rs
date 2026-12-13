@@ -274,11 +274,19 @@ impl BumpAllocator {
 
     #[inline]
     fn record_allocations(&self, count: usize) {
-        let _ = self
-            .bump_allocs
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
-                Some(current.saturating_add(count))
-            });
+        let mut current = self.bump_allocs.load(Ordering::Relaxed);
+        loop {
+            let next = current.saturating_add(count);
+            match self.bump_allocs.compare_exchange_weak(
+                current,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => break,
+                Err(actual) => current = actual,
+            }
+        }
     }
 
     /// Reserve `layout` from the bump region.
