@@ -274,11 +274,11 @@ impl BumpAllocator {
 
     #[inline]
     fn record_allocations(&self, count: usize) {
-        let _ = self.bump_allocs.fetch_update(
-            Ordering::Relaxed,
-            Ordering::Relaxed,
-            |current| Some(current.saturating_add(count)),
-        );
+        let _ = self
+            .bump_allocs
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |current| {
+                Some(current.saturating_add(count))
+            });
     }
 
     /// Reserve `layout` from the bump region.
@@ -343,10 +343,8 @@ impl BumpAllocator {
 
             for (index, layout) in layouts.iter().enumerate() {
                 let address = base.checked_add(next).ok_or(AllocError)?;
-                let aligned_address = address
-                    .checked_add(layout.align() - 1)
-                    .ok_or(AllocError)?
-                    & !(layout.align() - 1);
+                let aligned_address =
+                    address.checked_add(layout.align() - 1).ok_or(AllocError)? & !(layout.align() - 1);
                 let aligned_offset = aligned_address.checked_sub(base).ok_or(AllocError)?;
                 next = aligned_offset
                     .checked_add(layout.size().max(1))
@@ -777,7 +775,9 @@ mod tests {
         assert_eq!(arena.try_alloc_batch(layouts), Err(AllocError));
         assert_eq!(arena.cursor(), before);
         assert_eq!(arena.bump_allocs(), 0);
-        assert!(arena.try_alloc(Layout::from_size_align(96, 1).unwrap()).is_ok());
+        assert!(arena
+            .try_alloc(Layout::from_size_align(96, 1).unwrap())
+            .is_ok());
     }
 
     #[test]
@@ -815,5 +815,4 @@ mod tests {
         assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 16));
         assert_eq!(arena.bump_allocs(), addresses.len());
     }
-
 }
