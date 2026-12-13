@@ -343,8 +343,8 @@ impl BumpAllocator {
 
             for (index, layout) in layouts.iter().enumerate() {
                 let address = base.checked_add(next).ok_or(AllocError)?;
-                let aligned_address =
-                    address.checked_add(layout.align() - 1).ok_or(AllocError)? & !(layout.align() - 1);
+                let aligned_address = address.checked_add(layout.align() - 1).ok_or(AllocError)?
+                    & !(layout.align() - 1);
                 let aligned_offset = aligned_address.checked_sub(base).ok_or(AllocError)?;
                 next = aligned_offset
                     .checked_add(layout.size().max(1))
