@@ -272,6 +272,15 @@ impl BumpAllocator {
         Ok(())
     }
 
+    #[inline]
+    fn record_allocations(&self, count: usize) {
+        let _ = self.bump_allocs.fetch_update(
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+            |current| Some(current.saturating_add(count)),
+        );
+    }
+
     /// Reserve `layout` from the bump region.
     ///
     /// Returns `Err(AllocError)` when the region is exhausted. Does not fall back to
@@ -303,22 +312,62 @@ impl BumpAllocator {
             ) {
                 Ok(_) => {
                     let start = self.start.load(Ordering::Acquire);
-                    // This counter is diagnostic only. Saturate instead of
-                    // wrapping so long-running arenas never report a smaller
-                    // allocation count after usize::MAX successful reservations.
-                    let mut count = self.bump_allocs.load(Ordering::Relaxed);
-                    while count != usize::MAX {
-                        match self.bump_allocs.compare_exchange_weak(
-                            count,
-                            count + 1,
-                            Ordering::Relaxed,
-                            Ordering::Relaxed,
-                        ) {
-                            Ok(_) => break,
-                            Err(actual) => count = actual,
-                        }
-                    }
+                    self.record_allocations(1);
                     return Ok((start + aligned) as *mut u8);
+                }
+                Err(actual) => current = actual,
+            }
+        }
+    }
+
+    /// Atomically reserve several differently aligned blocks with one cursor update.
+    ///
+    /// The operation is all-or-nothing: if any layout does not fit, no cursor
+    /// space is consumed. The returned fixed-size array avoids allocating a
+    /// descriptor vector on the allocator's hot path. Zero-sized layouts still
+    /// receive distinct, non-overlapping one-byte reservations, matching
+    /// try_alloc.
+    pub fn try_alloc_batch<const M: usize>(
+        &self,
+        layouts: [Layout; M],
+    ) -> Result<[*mut u8; M], AllocError> {
+        if self.start.load(Ordering::Acquire) == 0 {
+            self.init_region()?;
+        }
+
+        let base = self.start.load(Ordering::Acquire);
+        let mut current = self.offset.load(Ordering::Relaxed);
+        loop {
+            let mut offsets = [0usize; M];
+            let mut next = current;
+
+            for (index, layout) in layouts.iter().enumerate() {
+                let address = base.checked_add(next).ok_or(AllocError)?;
+                let aligned_address = address
+                    .checked_add(layout.align() - 1)
+                    .ok_or(AllocError)?
+                    & !(layout.align() - 1);
+                let aligned_offset = aligned_address.checked_sub(base).ok_or(AllocError)?;
+                next = aligned_offset
+                    .checked_add(layout.size().max(1))
+                    .ok_or(AllocError)?;
+                if next > self.capacity {
+                    return Err(AllocError);
+                }
+                offsets[index] = aligned_offset;
+            }
+
+            match self.offset.compare_exchange_weak(
+                current,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => {
+                    self.record_allocations(M);
+                    return Ok(core::array::from_fn(|index| {
+                        (base + offsets[index]) as *mut u8
+                    }));
                 }
                 Err(actual) => current = actual,
             }
