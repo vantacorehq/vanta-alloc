@@ -739,4 +739,81 @@ mod tests {
         assert_ne!(first, second);
         assert!(arena.cursor() > cursor);
     }
+
+    #[test]
+    fn batch_allocation_preserves_alignment_and_reserves_all_blocks() {
+        let region = Region::new(1024, 64);
+        let arena = region.arena();
+        let layouts = [
+            Layout::from_size_align(13, 8).unwrap(),
+            Layout::from_size_align(17, 64).unwrap(),
+            Layout::from_size_align(9, 16).unwrap(),
+        ];
+        let blocks = arena.try_alloc_batch(layouts).unwrap();
+
+        for (ptr, layout) in blocks.iter().zip(layouts.iter()) {
+            assert_eq!((*ptr as usize) % layout.align(), 0);
+        }
+        let mut ranges = blocks
+            .iter()
+            .zip(layouts.iter())
+            .map(|(ptr, layout)| (*ptr as usize, *ptr as usize + layout.size().max(1)))
+            .collect::<Vec<_>>();
+        ranges.sort_unstable();
+        assert!(ranges.windows(2).all(|pair| pair[0].1 <= pair[1].0));
+        assert_eq!(arena.bump_allocs(), layouts.len());
+    }
+
+    #[test]
+    fn failed_batch_does_not_consume_any_capacity() {
+        let region = Region::new(96, 16);
+        let arena = region.arena();
+        let before = arena.cursor();
+        let layouts = [
+            Layout::from_size_align(32, 8).unwrap(),
+            Layout::from_size_align(80, 16).unwrap(),
+        ];
+
+        assert_eq!(arena.try_alloc_batch(layouts), Err(AllocError));
+        assert_eq!(arena.cursor(), before);
+        assert_eq!(arena.bump_allocs(), 0);
+        assert!(arena.try_alloc(Layout::from_size_align(96, 1).unwrap()).is_ok());
+    }
+
+    #[test]
+    fn concurrent_batches_reserve_disjoint_ranges() {
+        use std::sync::Arc;
+        use std::thread;
+
+        let region = Region::new(64 * 1024, 64);
+        let arena = Arc::new(region.arena());
+        let workers = (0..8)
+            .map(|_| {
+                let arena = Arc::clone(&arena);
+                thread::spawn(move || {
+                    let layouts = [
+                        Layout::from_size_align(16, 16).unwrap(),
+                        Layout::from_size_align(16, 16).unwrap(),
+                        Layout::from_size_align(16, 16).unwrap(),
+                        Layout::from_size_align(16, 16).unwrap(),
+                    ];
+                    (0..100)
+                        .flat_map(|_| arena.try_alloc_batch(layouts).unwrap())
+                        .map(|ptr| ptr as usize)
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect::<Vec<_>>();
+
+        let mut addresses = workers
+            .into_iter()
+            .flat_map(|worker| worker.join().unwrap())
+            .collect::<Vec<_>>();
+        addresses.sort_unstable();
+
+        assert_eq!(addresses.len(), 8 * 100 * 4);
+        assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 16));
+        assert_eq!(arena.bump_allocs(), addresses.len());
+    }
+
 }
