@@ -339,6 +339,9 @@ impl BumpAllocator {
         &self,
         layouts: [Layout; M],
     ) -> Result<[*mut u8; M], AllocError> {
+        if M == 0 {
+            return Ok(core::array::from_fn(|_| core::ptr::null_mut()));
+        }
         if self.start.load(Ordering::Acquire) == 0 {
             self.init_region()?;
         }
@@ -632,6 +635,17 @@ mod tests {
         assert_ne!(arena.region_start(), 0);
 
         unsafe { GlobalAlloc::dealloc(&arena, ptr, layout) };
+    }
+
+    #[test]
+    fn empty_batch_is_a_noop_even_for_zero_capacity() {
+        let arena = BumpAllocator::new(0);
+        let blocks = arena.try_alloc_batch([]).unwrap();
+        assert!(blocks.is_empty());
+        let stats = arena.stats();
+        assert!(!stats.mapped);
+        assert_eq!(stats.cursor, 0);
+        assert_eq!(stats.bump_allocations, 0);
     }
 
     #[test]
