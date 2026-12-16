@@ -328,6 +328,19 @@ impl BumpAllocator {
         }
     }
 
+    /// Copy a slice into arena storage and return its initialized element pointer.
+    ///
+    /// The allocation is aligned for `T` and reserves exactly the layout
+    /// required by the slice (with the allocator's one-byte minimum for ZSTs).
+    /// The returned pointer remains valid until the arena is reset or dropped.
+    /// Since `T: Copy`, no destructor tracking is required.
+    pub fn try_alloc_copy_slice<T: Copy>(&self, values: &[T]) -> Result<*mut T, AllocError> {
+        let layout = Layout::array::<T>(values.len()).map_err(|_| AllocError)?;
+        let destination = self.try_alloc(layout)?.cast::<T>();
+        unsafe { std::ptr::copy_nonoverlapping(values.as_ptr(), destination, values.len()) };
+        Ok(destination)
+    }
+
     /// Atomically reserve several differently aligned blocks with one cursor update.
     ///
     /// The operation is all-or-nothing: if any layout does not fit, no cursor
