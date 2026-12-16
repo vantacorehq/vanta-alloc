@@ -850,4 +850,26 @@ mod tests {
         assert!(addresses.windows(2).all(|pair| pair[1] - pair[0] >= 16));
         assert_eq!(arena.bump_allocs(), addresses.len());
     }
+
+    #[test]
+    fn typed_slice_copy_preserves_values_alignment_and_empty_slices() {
+        let region = Region::new(1024, 64);
+        let arena = region.arena();
+        let values = [0x1020_3040u64, 0x5060_7080, 0x90A0_B0C0];
+        let copied = arena.try_alloc_copy_slice(&values).unwrap();
+        assert_eq!((copied as usize) % std::mem::align_of::<u64>(), 0);
+        assert_eq!(
+            unsafe { std::slice::from_raw_parts(copied, values.len()) },
+            &values
+        );
+
+        #[repr(align(64))]
+        #[derive(Clone, Copy)]
+        struct Aligned(u8);
+
+        let empty: [Aligned; 0] = [];
+        let empty_copy = arena.try_alloc_copy_slice(&empty).unwrap();
+        assert_eq!((empty_copy as usize) % 64, 0);
+        assert_eq!(arena.bump_allocs(), 2);
+    }
 }
