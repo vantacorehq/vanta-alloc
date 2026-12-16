@@ -865,7 +865,7 @@ mod tests {
 
         #[repr(align(64))]
         #[derive(Clone, Copy)]
-        struct Aligned(u8);
+        struct Aligned;
 
         let empty: [Aligned; 0] = [];
         let empty_copy = arena.try_alloc_copy_slice(&empty).unwrap();
