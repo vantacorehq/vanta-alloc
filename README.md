@@ -1,5 +1,9 @@
 # VANTA-ALLOC
 
+
+<p align="center">
+  <img src="docs/architecture.svg" alt="Arena allocation" width="100%">
+</p>
 A Rust bump allocator backed by native virtual memory.
 
 VANTA-ALLOC reserves a contiguous region and serves aligned allocations by advancing an atomic cursor. It provides platform mapping backends for Linux, macOS, and Windows, an explicit arena reset contract, and a `GlobalAlloc` fallback to the system allocator when the region cannot satisfy an allocation.
