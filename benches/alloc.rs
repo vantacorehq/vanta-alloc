@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use vanta_alloc::BumpAllocator;
 
 const OPS: usize = 100_000;
-const ROUNDS: usize = 9;
+const ROUNDS: usize = 51;
 const BLOCK_SIZE: usize = 64;
 const ALIGNMENT: usize = 16;
 
@@ -52,17 +52,18 @@ fn system_round() -> Duration {
     elapsed
 }
 
-fn median(mut samples: Vec<Duration>) -> Duration {
+fn percentile(samples: &mut [Duration], percentile: usize) -> Duration {
     samples.sort_unstable();
-    samples[samples.len() / 2]
+    samples[((samples.len() - 1) * percentile).div_ceil(100)]
 }
 
-fn report(name: &str, elapsed: Duration) {
-    let seconds = elapsed.as_secs_f64();
+fn report(name: &str, p50: Duration, p99: Duration) {
+    let p50_seconds = p50.as_secs_f64();
     println!(
-        "{name:>12}: {:>10.2} M alloc/s  {:>8.2} ns/alloc",
-        OPS as f64 / seconds / 1_000_000.0,
-        seconds * 1_000_000_000.0 / OPS as f64
+        "{name:>12}: throughput_p50={:>10.2} M alloc/s latency_p50={:>8.2} ns latency_p99={:>8.2} ns",
+        OPS as f64 / p50_seconds / 1_000_000.0,
+        p50_seconds * 1_000_000_000.0 / OPS as f64,
+        p99.as_secs_f64() * 1_000_000_000.0 / OPS as f64
     );
 }
 
@@ -70,9 +71,13 @@ fn main() {
     println!(
         "allocation-only benchmark: {OPS} blocks/round, {BLOCK_SIZE}-byte blocks, {ALIGNMENT}-byte alignment, median of {ROUNDS} rounds"
     );
-    let bump = median((0..ROUNDS).map(|_| bump_round()).collect());
-    let system = median((0..ROUNDS).map(|_| system_round()).collect());
-    report("vanta-alloc", bump);
-    report("System", system);
+    let mut bump_samples = (0..ROUNDS).map(|_| bump_round()).collect::<Vec<_>>();
+    let mut system_samples = (0..ROUNDS).map(|_| system_round()).collect::<Vec<_>>();
+    let bump_p50 = percentile(&mut bump_samples, 50);
+    let bump_p99 = percentile(&mut bump_samples, 99);
+    let system_p50 = percentile(&mut system_samples, 50);
+    let system_p99 = percentile(&mut system_samples, 99);
+    report("vanta-alloc", bump_p50, bump_p99);
+    report("System", system_p50, system_p99);
     println!("No universal performance claim: results depend on CPU, OS and allocator.");
 }
