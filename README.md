@@ -64,7 +64,7 @@ cargo build --release
 cargo bench --bench alloc
 ```
 
-The release executable reports allocator state around sample `Vec` allocations. The benchmark warms both the arena and platform allocator, retains allocations during the timed section, reports the median of nine rounds, and excludes deallocation and arena construction. Results are machine-specific measurements, not portable performance guarantees.
+The release executable reports allocator state around sample `Vec` allocations. The benchmark warms both the arena and platform allocator, retains allocations during the timed section, reports p50/p99 latency and p50 throughput across 51 rounds, and excludes deallocation and arena construction. CI archives the release benchmark output from Ubuntu; results are specific to that runner. Results are machine-specific measurements, not portable performance guarantees.
 
 ## Safety contract
 
